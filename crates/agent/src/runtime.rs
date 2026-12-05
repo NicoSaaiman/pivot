@@ -11,8 +11,6 @@ use bollard::query_parameters::CreateContainerOptionsBuilder;
 use bollard::models::ContainerCreateBody;
 use bollard::query_parameters::RemoveContainerOptionsBuilder;
 
-use runtime::ffi;
-
 use shared::models::{
     ExecutionState,
     ExecutionType,
@@ -97,8 +95,9 @@ impl RuntimeManager {
                     return Err(AgentError::EmptyProcessCollection);
                 }
 
-                let mut processes: Vec<CustomProcessHandle> = Vec::with_capacity(custom_container.processes.len());
+                RuntimeManager::custom_resource_configure(1, 2)?;
 
+                let mut processes: Vec<CustomProcessHandle> = Vec::with_capacity(custom_container.processes.len());
                 for process in &custom_container.processes {
                     let pid = match self.custom_create_process(process) {
                         Ok(pid) => pid,
@@ -399,23 +398,28 @@ impl RuntimeManager {
     }
 
     pub fn custom_get_state(&self, pid: c_int) -> Result<ExecutionState> {
-        let state = ffi::get_process_state(pid)?;
+        let state = runtime::ffi::get_process_state(pid)?;
         Ok(state)
     }
 
     pub fn custom_terminate_process(&self, pid: c_int) -> Result<()> {
-        ffi::terminate_process(pid)?;
+        runtime::ffi::terminate_process(pid)?;
         Ok(())
     }
     
     pub fn custom_wait_process_blocking(&self, pid: c_int) -> Result<()> {
-        ffi::wait_process_blocking(pid)?;
+        runtime::ffi::wait_process_blocking(pid)?;
         Ok(())
     }
 
     pub fn custom_create_process(&self, process: &Process) -> Result<c_int> {
-        let pid = ffi::create_process(process)?;
+        let pid = runtime::ffi::create_process(process)?;
         Ok(pid)
+    }
+
+    pub fn custom_resource_configure(memory_limit: u64, cpu_quota: u64) -> Result<()> {
+        resource::ffi::resource_configure(memory_limit, cpu_quota)?;
+        Ok(())
     }
 
     pub fn process_create(&self, process: &Process) -> Result<Child> {

@@ -30,6 +30,8 @@ pub enum AgentError {
     PoisonError,
     #[error("Http request failed")]
     ReqwestError(#[from] reqwest::Error),
+    #[error("Resource error: {0}")]
+    ResourceError(#[from] resource::errors::ResourceError),
     #[error("Runtime error: {0}")]
     RuntimeError(#[from] runtime::errors::RuntimeError),
     #[error("Unknown execution state")]

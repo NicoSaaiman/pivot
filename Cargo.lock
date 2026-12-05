@@ -1016,6 +1016,7 @@ dependencies = [
  "bollard",
  "libc",
  "reqwest",
+ "resource",
  "runtime",
  "serde",
  "serde_json",
@@ -1243,6 +1244,15 @@ dependencies = [
  "wasm-bindgen",
  "wasm-bindgen-futures",
  "web-sys",
+]
+
+[[package]]
+name = "resource"
+version = "0.1.0"
+dependencies = [
+ "cc",
+ "shared",
+ "thiserror",
 ]
 
 [[package]]

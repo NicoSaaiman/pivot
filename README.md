@@ -47,6 +47,12 @@ Ensure that Docker Desktop is running.
 cargo run -p pivot-controller
 ```
 
+Specify tracing level:
+
+```bash
+RUST_LOG=info cargo run -p pivot-controller
+```
+
 Note: Controller uses port 3000 by default
 
 2) Start Agent(s):
@@ -159,7 +165,9 @@ pivot/
     src/
         agent/
         controller/
+        runtime/
         shared/
+        test-utils/
 ```
 
 ## Design Documentation
