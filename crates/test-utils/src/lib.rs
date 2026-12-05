@@ -36,7 +36,7 @@ pub fn create_test_workload() -> Workload {
     )
 }
 
-pub fn create_test_node(id: NodeId, address: Option<String>) -> Node {
+pub fn create_test_node(id: NodeId, address: Option<String>, port: String) -> Node {
     Node {
         id: id.clone(),
         info: NodeInfo {
@@ -44,7 +44,7 @@ pub fn create_test_node(id: NodeId, address: Option<String>) -> Node {
             hostname: "beep_boop".to_string(),
             machine_id: "12345".to_string(),
             node_id: id,
-            port: "3000".to_string(),
+            port,
         },
         metrics: NodeMetrics {
             cpu_usage: 0.0,

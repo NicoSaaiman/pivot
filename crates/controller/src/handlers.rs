@@ -95,7 +95,7 @@ pub async fn update_nodes(
         .write()
         .map_err(|_| ControllerError::PoisonError)?;
 
-    state.update_nodes(node);
+    state.update_nodes(node)?;
 
     tracing::info!("Node registered: {node_id}");
 

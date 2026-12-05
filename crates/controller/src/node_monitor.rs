@@ -120,9 +120,9 @@ mod tests {
         let client = reqwest::Client::new();
         let mut state = ControllerState::new();
 
-        let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()));
+        let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()), "3001".to_string());
 
-        state.update_nodes(node);
+        state.update_nodes(node).unwrap();
 
         let controller_state = Arc::new(RwLock::new(state));
 

@@ -59,7 +59,18 @@ impl ControllerState {
             .map(|managed_node| managed_node.node.clone())
     }
 
-    pub fn update_nodes(&mut self, node: Node) {
+    pub fn update_nodes(&mut self, node: Node) -> Result<()> {
+        if self.nodes.contains_key(&node.id) {
+            return Err(ControllerError::NodeIdTaken);
+        }
+
+        if self
+            .nodes
+            .iter()
+            .any(|(_, mn)| mn.node.info.port == node.info.port) {
+            return Err(ControllerError::NodePortTaken);
+        }
+
         self.nodes.insert(
             node.id.clone(),
             ManagedNode {
@@ -67,6 +78,8 @@ impl ControllerState {
                 last_seen: Instant::now(),
             },
         );
+
+        Ok(())
     }
 
     pub fn update_desired_workloads(

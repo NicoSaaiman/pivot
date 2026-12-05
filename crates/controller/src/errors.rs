@@ -10,8 +10,12 @@ pub type Result<T> = std::result::Result<T, ControllerError>;
 pub enum ControllerError {
     #[error("No available nodes found")]
     NoAvailableNodes,
+    #[error("Requested node id already exists")]
+    NodeIdTaken,
     #[error("Node not found")]
     NodeNotFound,
+    #[error("Requested node port already taken")]
+    NodePortTaken,
     #[error("Controller state lock was poisoned")]
     PoisonError,
     #[error("Http request failed")]

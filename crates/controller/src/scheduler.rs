@@ -179,7 +179,7 @@ mod tests {
     fn build_schedule_manager() {
         let mut state = ControllerState::new();
 
-        let node = test_utils::create_test_node("node1".to_string(), None);
+        let node = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
         let workload = test_utils::create_test_workload();
         state.update_nodes(node);
 
@@ -197,7 +197,7 @@ mod tests {
     fn record_desired_state() {
         let mut state = ControllerState::new();
 
-        let node = test_utils::create_test_node("node1".to_string(), None);
+        let node = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
         let workload = test_utils::create_test_workload();
         state.update_nodes(node);
 
@@ -229,8 +229,8 @@ mod tests {
     async fn handle_dispatch_errors() {
        let mut state = ControllerState::new();
 
-        let node1 = test_utils::create_test_node("node1".to_string(), None);
-        let node2 = test_utils::create_test_node("node2".to_string(), None);
+        let node1 = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
+        let node2 = test_utils::create_test_node("node2".to_string(), None, "3002".to_string());
         let workload = test_utils::create_test_workload();
         state.update_nodes(node1);
         state.update_nodes(node2);
@@ -272,7 +272,7 @@ mod tests {
     fn mark_node_offline() {
         let mut state = ControllerState::new();
 
-        let node = test_utils::create_test_node("node1".to_string(), None);
+        let node = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
         let workload = test_utils::create_test_workload();
         state.update_nodes(node);
 
@@ -298,7 +298,7 @@ mod tests {
 
         let mut state = ControllerState::new();
 
-        let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()));
+        let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()), "3001".to_string());
         let workload = test_utils::create_test_workload();
         let workload_id = workload.get_workload_id();
         state.update_nodes(node);

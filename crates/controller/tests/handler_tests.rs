@@ -34,9 +34,9 @@ async fn execute_workload_success() {
 
     let mut controller_state = ControllerState::new();
 
-    let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()));
+    let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()), "3001".to_string());
     let workload = test_utils::create_test_workload();
-    controller_state.update_nodes(node);
+    controller_state.update_nodes(node).unwrap();
 
     let state = Arc::new(RwLock::new(controller_state));
     let app = routes::create_router(Arc::clone(&state));
@@ -82,10 +82,10 @@ async fn execute_workload_success() {
 async fn get_workload_success() {
     let mut controller_state = ControllerState::new();
 
-    let node = test_utils::create_test_node("node1".to_string(), None);
+    let node = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
     let workload = test_utils::create_test_workload();
     let workload_id = workload.get_workload_id();
-    controller_state.update_nodes(node);
+    controller_state.update_nodes(node).unwrap();
     
     let scheduled_workload = ScheduledWorkload {
         workload,
@@ -137,10 +137,10 @@ async fn delete_workload_success() {
 
     let mut controller_state = ControllerState::new();
 
-    let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()));
+    let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()), "3001".to_string());
     let workload = test_utils::create_test_workload();
     let workload_id = workload.get_workload_id();
-    controller_state.update_nodes(node);
+    controller_state.update_nodes(node).unwrap();
 
     let scheduled_workload = ScheduledWorkload {
         workload,
@@ -185,7 +185,7 @@ async fn delete_workload_success() {
 async fn update_nodes_success() {
     let controller_state = ControllerState::new();
 
-    let node = test_utils::create_test_node("node1".to_string(), None);
+    let node = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
 
     let state = Arc::new(RwLock::new(controller_state));
     let app = routes::create_router(state);
@@ -212,6 +212,110 @@ async fn update_nodes_success() {
 
     assert_eq!(message, "Node state updated");
 }
+
+#[tokio::test]
+async fn update_nodes_id_taken() {
+    let controller_state = ControllerState::new();
+
+    // first node
+    let node1 = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
+
+    // second node
+    let node2 = test_utils::create_test_node("node1".to_string(), None, "3002".to_string());
+
+    let state = Arc::new(RwLock::new(controller_state));
+    let app = routes::create_router(state);
+    
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+            .method("POST")
+            .uri("/nodes")
+            .header("Content-Type", "application/json")
+            .body(Body::from(serde_json::to_vec(&node1).unwrap()))
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    
+    let message: String = serde_json::from_slice(&body).unwrap();
+
+    assert_eq!(message, "Node state updated");
+
+    let response = app
+        .oneshot(
+            Request::builder()
+            .method("POST")
+            .uri("/nodes")
+            .header("Content-Type", "application/json")
+            .body(Body::from(serde_json::to_vec(&node2).unwrap()))
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+}
+
+#[tokio::test]
+async fn update_nodes_port_taken() {
+    let controller_state = ControllerState::new();
+
+    // first node
+    let node1 = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
+
+    // second node
+    let node2 = test_utils::create_test_node("node2".to_string(), None, "3001".to_string());
+
+    let state = Arc::new(RwLock::new(controller_state));
+    let app = routes::create_router(state);
+    
+    let response = app
+        .clone()
+        .oneshot(
+            Request::builder()
+            .method("POST")
+            .uri("/nodes")
+            .header("Content-Type", "application/json")
+            .body(Body::from(serde_json::to_vec(&node1).unwrap()))
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::OK);
+
+    let body = to_bytes(response.into_body(), usize::MAX)
+        .await
+        .unwrap();
+    
+    let message: String = serde_json::from_slice(&body).unwrap();
+
+    assert_eq!(message, "Node state updated");
+
+    let response = app
+        .oneshot(
+            Request::builder()
+            .method("POST")
+            .uri("/nodes")
+            .header("Content-Type", "application/json")
+            .body(Body::from(serde_json::to_vec(&node2).unwrap()))
+            .unwrap(),
+        )
+        .await
+        .unwrap();
+
+    assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
+}
+
+
 
 //-------------get_nodes()-------------
 
@@ -247,8 +351,8 @@ async fn get_nodes_empty() {
 async fn get_nodes_success() {
     let mut controller_state = ControllerState::new();
 
-    let node = test_utils::create_test_node("node1".to_string(), None);
-    controller_state.update_nodes(node);
+    let node = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
+    controller_state.update_nodes(node).unwrap();
 
     let state = Arc::new(RwLock::new(controller_state));
     let app = routes::create_router(state);
