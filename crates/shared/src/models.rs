@@ -20,10 +20,10 @@ pub struct Workload {
 
 impl Workload {
     pub fn new(
-        id: WorkloadId, 
-        group_id: GroupId, 
-        desired_state: ExecutionState, 
-        execution_type: ExecutionType
+        id: WorkloadId,
+        group_id: GroupId,
+        desired_state: ExecutionState,
+        execution_type: ExecutionType,
     ) -> Self {
         Self {
             id,
@@ -159,10 +159,10 @@ pub struct Process {
 
 impl Process {
     pub fn new(
-        command: String, 
-        args: Vec<String>, 
-        env: BTreeMap<String, String>, 
-        working_directory: Option<String>
+        command: String,
+        args: Vec<String>,
+        env: BTreeMap<String, String>,
+        working_directory: Option<String>,
     ) -> Self {
         Self {
             command,

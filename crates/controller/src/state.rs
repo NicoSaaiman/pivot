@@ -15,6 +15,12 @@ pub struct ControllerState {
     pub actual_workloads: HashMap<WorkloadId, ActualWorkload>,
 }
 
+impl Default for ControllerState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl ControllerState {
     pub fn new() -> Self {
         Self {
@@ -41,10 +47,10 @@ impl ControllerState {
     pub fn select_node(&self) -> Result<Node> {
         self.nodes
             .values()
-            .find(|managed_node| 
-                managed_node.last_seen.elapsed() < Duration::from_secs(15) && 
-                managed_node.node.is_online
-            )
+            .find(|managed_node| {
+                managed_node.last_seen.elapsed() < Duration::from_secs(15)
+                    && managed_node.node.is_online
+            })
             .map(|managed_node| managed_node.node.clone())
             .ok_or(ControllerError::NoAvailableNodes)
     }
@@ -67,7 +73,8 @@ impl ControllerState {
         if self
             .nodes
             .iter()
-            .any(|(_, mn)| mn.node.info.port == node.info.port) {
+            .any(|(_, mn)| mn.node.info.port == node.info.port)
+        {
             return Err(ControllerError::NodePortTaken);
         }
 

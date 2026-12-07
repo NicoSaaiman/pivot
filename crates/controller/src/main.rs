@@ -1,6 +1,6 @@
 use std::{
     error::Error,
-    sync::{Arc, RwLock}
+    sync::{Arc, RwLock},
 };
 
 use tokio::net::TcpListener;
@@ -20,12 +20,11 @@ async fn main() -> Result<(), Box<dyn Error>> {
 
     let router = routes::create_router(shared_state);
 
-    let listener = TcpListener::bind("0.0.0.0:3000")
-        .await?;
+    let listener = TcpListener::bind("0.0.0.0:3000").await?;
 
     tracing::info!("Controller started on {}", listener.local_addr()?);
 
     axum::serve(listener, router).await?;
- 
+
     Ok(())
 }

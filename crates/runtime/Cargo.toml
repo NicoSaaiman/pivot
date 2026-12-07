@@ -8,8 +8,10 @@ name = "runtime"
 path = "src/lib.rs"
 
 [dependencies]
+resource = { path = "../resource" }
 shared = { path = "../shared" }
 
+bollard = "0.21"
 thiserror = "2.0"
 
 [build-dependencies]

@@ -21,12 +21,8 @@ mod tests {
         let result = convert_to_vec("one,two,three".to_string(), ',');
 
         assert_eq!(
-            result, 
-            vec![
-                "one".to_string(), 
-                "two".to_string(), 
-                "three".to_string()
-            ]
+            result,
+            vec!["one".to_string(), "two".to_string(), "three".to_string()]
         );
     }
 

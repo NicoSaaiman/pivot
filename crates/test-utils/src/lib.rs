@@ -1,23 +1,13 @@
 use std::collections::BTreeMap;
 
 use wiremock::{
+    Mock, MockServer, ResponseTemplate,
     matchers::{method, path},
-    Mock,
-    MockServer,
-    ResponseTemplate,
 };
 
 use shared::models::{
-    ExecutionState,
-    ExecutionType,
-    LoadAverage,
-    MemoryUsage,
-    Node,
-    NodeId,
-    NodeInfo,
-    NodeMetrics,
-    Process,
-    Workload,
+    ExecutionState, ExecutionType, LoadAverage, MemoryUsage, Node, NodeId, NodeInfo, NodeMetrics,
+    Process, Workload,
 };
 
 pub fn create_test_workload() -> Workload {
@@ -32,7 +22,7 @@ pub fn create_test_workload() -> Workload {
         "test-workload".to_string(),
         "default".to_string(),
         ExecutionState::Running,
-        ExecutionType::Process(process)
+        ExecutionType::Process(process),
     )
 }
 
@@ -64,7 +54,7 @@ pub fn create_test_node(id: NodeId, address: Option<String>, port: String) -> No
 }
 
 pub async fn get_mock_server(
-    method_str: &str, 
+    method_str: &str,
     path_str: &str,
     response: ResponseTemplate,
 ) -> MockServer {

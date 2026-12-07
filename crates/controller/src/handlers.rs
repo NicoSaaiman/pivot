@@ -11,7 +11,7 @@ use crate::agent_client::AgentClient;
 use crate::{
     errors::{ControllerError, Result},
     scheduler::ScheduleManager,
-    state::ControllerState
+    state::ControllerState,
 };
 
 use shared::models::{Node, Workload, WorkloadId};
@@ -23,9 +23,7 @@ pub async fn execute_workload(
     let workload_id = workload.get_workload_id();
     let schedule_manager = ScheduleManager::build(state, workload)?;
 
-    schedule_manager
-        .schedule_workload()
-        .await?;
+    schedule_manager.schedule_workload().await?;
 
     let node = schedule_manager.get_node();
     tracing::info!("Workload scheduled: {workload_id} -> {}", node.id);
@@ -38,10 +36,8 @@ pub async fn get_workload(
     Path(workload_id): Path<WorkloadId>,
 ) -> Result<impl IntoResponse> {
     let workload_details = {
-        let state = state
-            .read()
-            .map_err(|_| ControllerError::PoisonError)?;
-        
+        let state = state.read().map_err(|_| ControllerError::PoisonError)?;
+
         state.get_workload(&workload_id)?
     };
 
@@ -53,13 +49,9 @@ pub async fn delete_workload(
     Path(workload_id): Path<WorkloadId>,
 ) -> Result<impl IntoResponse> {
     let (client, node) = {
-        let state = state
-            .read()
-            .map_err(|_| ControllerError::PoisonError)?;
+        let state = state.read().map_err(|_| ControllerError::PoisonError)?;
 
-        let client = state
-            .get_http_agent_client()
-            .clone();
+        let client = state.get_http_agent_client().clone();
 
         let node = state
             .find_node_for_workload_id(workload_id.clone())
@@ -73,13 +65,11 @@ pub async fn delete_workload(
         .await?;
 
     {
-        let mut state = state
-            .write()
-            .map_err(|_| ControllerError::PoisonError)?;
+        let mut state = state.write().map_err(|_| ControllerError::PoisonError)?;
 
         state.desired_workloads.remove(&workload_id);
     }
-   
+
     tracing::info!("Workload deleted: {workload_id} -> {}", node.id);
 
     Ok(Json("Workload deleted"))
@@ -91,9 +81,7 @@ pub async fn update_nodes(
 ) -> Result<impl IntoResponse> {
     let node_id = node.id.clone();
 
-    let mut state = state
-        .write()
-        .map_err(|_| ControllerError::PoisonError)?;
+    let mut state = state.write().map_err(|_| ControllerError::PoisonError)?;
 
     state.update_nodes(node)?;
 
@@ -103,12 +91,10 @@ pub async fn update_nodes(
 }
 
 pub async fn get_nodes(
-        State(state): State<Arc<RwLock<ControllerState>>>
-    ) -> Result<impl IntoResponse> {
+    State(state): State<Arc<RwLock<ControllerState>>>,
+) -> Result<impl IntoResponse> {
     let nodes = {
-        let state = state
-            .read()
-            .map_err(|_| ControllerError::PoisonError)?;
+        let state = state.read().map_err(|_| ControllerError::PoisonError)?;
 
         state.get_nodes()
     };

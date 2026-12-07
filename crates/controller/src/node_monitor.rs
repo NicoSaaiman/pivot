@@ -8,7 +8,7 @@ use shared::models::{ExecutionState, WorkloadId};
 
 use crate::{
     errors::{ControllerError, Result},
-    state::{ActualWorkload, ControllerState, WorkloadStatus}
+    state::{ActualWorkload, ControllerState, WorkloadStatus},
 };
 
 pub async fn poll_nodes_once(
@@ -16,9 +16,7 @@ pub async fn poll_nodes_once(
     client: &reqwest::Client,
 ) -> Result<()> {
     let nodes = {
-        let state = state
-            .read()
-            .map_err(|_| ControllerError::PoisonError)?;
+        let state = state.read().map_err(|_| ControllerError::PoisonError)?;
 
         state.get_nodes()
     };
@@ -51,9 +49,7 @@ pub async fn poll_nodes_once(
         };
 
         {
-            let mut state = state
-                .write()
-                .map_err(|_| ControllerError::PoisonError)?;
+            let mut state = state.write().map_err(|_| ControllerError::PoisonError)?;
 
             if let Some(managed_node) = state.nodes.get_mut(&node_id) {
                 managed_node.last_seen = Instant::now();
@@ -77,9 +73,7 @@ pub async fn poll_nodes_once(
     }
 
     {
-        let mut state = state
-            .write()
-            .map_err(|_| ControllerError::PoisonError)?;
+        let mut state = state.write().map_err(|_| ControllerError::PoisonError)?;
 
         for managed_node in state.nodes.values_mut() {
             if managed_node.last_seen.elapsed() > Duration::from_secs(15) {
@@ -91,9 +85,7 @@ pub async fn poll_nodes_once(
     Ok(())
 }
 
-pub async fn poll_nodes(
-    state: Arc<RwLock<ControllerState>>
-) -> Result<()> {
+pub async fn poll_nodes(state: Arc<RwLock<ControllerState>>) -> Result<()> {
     let client = reqwest::Client::new();
 
     loop {
@@ -110,17 +102,20 @@ mod tests {
 
     #[tokio::test]
     async fn poll_nodes_success() {
-        let response = ResponseTemplate::new(200)
-            .set_body_json(serde_json::json!({
-                "test-workload": "Running"
-            }));
+        let response = ResponseTemplate::new(200).set_body_json(serde_json::json!({
+            "test-workload": "Running"
+        }));
 
         let mock_server = test_utils::get_mock_server("GET", "/workloads", response).await;
 
         let client = reqwest::Client::new();
         let mut state = ControllerState::new();
 
-        let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()), "3001".to_string());
+        let node = test_utils::create_test_node(
+            "node1".to_string(),
+            Some(mock_server.uri()),
+            "3001".to_string(),
+        );
 
         state.update_nodes(node).unwrap();
 

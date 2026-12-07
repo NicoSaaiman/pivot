@@ -1,12 +1,14 @@
+use std::sync::{Arc, RwLock};
+
 use axum::{
     Router,
     routing::{delete, get, post},
 };
 
 use crate::handlers;
-use crate::state::AppState;
+use crate::state::AgentState;
 
-pub fn create_router(state: AppState) -> Router {
+pub fn create_router(state: Arc<RwLock<AgentState>>) -> Router {
     Router::new()
         .route("/execute", post(handlers::execute_workload))
         .route("/workloads", get(handlers::get_workloads))

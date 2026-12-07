@@ -4,12 +4,7 @@ use std::time::Duration;
 
 use shared::util;
 
-use shared::models::{
-    CpuUsage, 
-    LoadAverage, 
-    MemoryUsage, 
-    NodeMetrics,
-};
+use shared::models::{CpuUsage, LoadAverage, MemoryUsage, NodeMetrics};
 
 use crate::errors::{AgentError, Result};
 
@@ -41,10 +36,7 @@ fn get_cpu_usage() -> Result<CpuUsage> {
 }
 
 fn parse_cpu_usage(raw_cpu: &str) -> Result<CpuUsage> {
-    let cpu_summary = raw_cpu
-        .lines()
-        .next()
-        .ok_or(AgentError::MissingCpuField)?;
+    let cpu_summary = raw_cpu.lines().next().ok_or(AgentError::MissingCpuField)?;
 
     let cpu_summary_vec: Vec<&str> = cpu_summary.split_whitespace().collect();
 
@@ -97,9 +89,7 @@ fn parse_cpu_usage(raw_cpu: &str) -> Result<CpuUsage> {
 
     let total = busy + idle;
 
-    Ok(
-        CpuUsage { busy, total }
-    )   
+    Ok(CpuUsage { busy, total })
 }
 
 // usage = busy_delta / total_delta × 100
@@ -108,9 +98,7 @@ pub fn get_cpu_usage_percentage() -> Result<f64> {
     thread::sleep(Duration::from_secs(1));
     let t2 = get_cpu_usage()?;
 
-    Ok(
-        (t2.busy - t1.busy) / (t2.total - t1.total) * 100.0
-    )
+    Ok((t2.busy - t1.busy) / (t2.total - t1.total) * 100.0)
 }
 
 fn get_raw_memory() -> Result<String> {
@@ -127,7 +115,7 @@ pub fn get_memory_summary() -> Result<MemoryUsage> {
     let raw_memory_vec = util::convert_to_vec(raw_memory, '\n');
 
     let mem_total = raw_memory_vec
-        .get(0)
+        .first()
         .ok_or(AgentError::MissingMemoryField)?;
     let mem_free = raw_memory_vec
         .get(1)
@@ -152,12 +140,10 @@ pub fn get_memory_summary() -> Result<MemoryUsage> {
 
     let mem_used = mem_total - mem_available;
 
-    Ok(
-        MemoryUsage {
-            used_kb: mem_used,
-            total_kb: mem_total,
-        }
-    )
+    Ok(MemoryUsage {
+        used_kb: mem_used,
+        total_kb: mem_total,
+    })
 }
 
 fn get_raw_uptime() -> Result<String> {
@@ -167,12 +153,10 @@ fn get_raw_uptime() -> Result<String> {
 pub fn get_uptime() -> Result<f64> {
     let raw_uptime = get_raw_uptime()?;
     let uptime_vec = util::convert_to_vec(raw_uptime, ' ');
-    Ok(
-        uptime_vec
-        .get(0)
+    Ok(uptime_vec
+        .first()
         .ok_or(AgentError::MissingUptimeField)?
-        .parse()?
-    )
+        .parse()?)
 }
 
 pub fn get_load_average() -> Result<LoadAverage> {
@@ -180,7 +164,7 @@ pub fn get_load_average() -> Result<LoadAverage> {
     let load_avg_vec = util::convert_to_vec(raw_load_avg, ' ');
 
     let min_1: f64 = load_avg_vec
-        .get(0)
+        .first()
         .ok_or(AgentError::MissingLoadAverageField)?
         .parse()?;
     let min_5: f64 = load_avg_vec
@@ -192,13 +176,11 @@ pub fn get_load_average() -> Result<LoadAverage> {
         .ok_or(AgentError::MissingLoadAverageField)?
         .parse()?;
 
-    Ok(
-        LoadAverage {
-            min_1,
-            min_5,
-            min_15,
-        }
-    )
+    Ok(LoadAverage {
+        min_1,
+        min_5,
+        min_15,
+    })
 }
 
 #[cfg(test)]

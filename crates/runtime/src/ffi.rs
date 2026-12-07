@@ -1,4 +1,4 @@
-use std::ffi::{c_char, c_int, CString};
+use std::ffi::{CString, c_char, c_int};
 
 use shared::models::{ExecutionState, Process};
 
@@ -6,11 +6,11 @@ use crate::errors::{Result, RuntimeError};
 
 struct OwnedCProcess {
     command: CString,
-    args: Vec<CString>,
+    _args: Vec<CString>,
     args_ptrs: Vec<*const c_char>,
-    env_keys: Vec<CString>,
+    _env_keys: Vec<CString>,
     env_keys_ptrs: Vec<*const c_char>,
-    env_values: Vec<CString>,
+    _env_values: Vec<CString>,
     env_values_ptrs: Vec<*const c_char>,
     working_dir: Option<CString>,
 }
@@ -24,49 +24,33 @@ impl OwnedCProcess {
             .iter()
             .map(|arg| CString::new(arg.as_str()))
             .collect::<std::result::Result<Vec<_>, _>>()?;
-        
-        let args_ptrs: Vec<*const c_char> = args
-            .iter()
-            .map(|arg| arg.as_ptr())
-            .collect();
-        
+
+        let args_ptrs: Vec<*const c_char> = args.iter().map(|arg| arg.as_ptr()).collect();
+
         let env: Vec<(CString, CString)> = process
             .get_env()
             .iter()
-            .map(|(key, value)| {
-                Ok((CString::new(key.as_str())?, CString::new(value.as_str())?))
-            })
+            .map(|(key, value)| Ok((CString::new(key.as_str())?, CString::new(value.as_str())?)))
             .collect::<std::result::Result<Vec<_>, std::ffi::NulError>>()?;
 
-        let (env_keys, env_values): (Vec<_>, Vec<_>) =
-            env.into_iter().unzip();
+        let (env_keys, env_values): (Vec<_>, Vec<_>) = env.into_iter().unzip();
 
-        let env_keys_ptrs: Vec<*const c_char> = env_keys
-            .iter()
-            .map(|key| key.as_ptr())
-            .collect();
+        let env_keys_ptrs: Vec<*const c_char> = env_keys.iter().map(|key| key.as_ptr()).collect();
 
-        let env_values_ptrs: Vec<*const c_char> = env_values
-            .iter()
-            .map(|value| value.as_ptr())
-            .collect();
+        let env_values_ptrs: Vec<*const c_char> =
+            env_values.iter().map(|value| value.as_ptr()).collect();
 
-        let working_dir = process
-            .get_working_dir()
-            .map(CString::new)
-            .transpose()?;
+        let working_dir = process.get_working_dir().map(CString::new).transpose()?;
 
-        
-        Ok(
-            Self {
-                command,
-                args,
-                args_ptrs,
-                env_keys,
-                env_keys_ptrs,
-                env_values,
-                env_values_ptrs,
-                working_dir,
+        Ok(Self {
+            command,
+            _args: args,
+            args_ptrs,
+            _env_keys: env_keys,
+            env_keys_ptrs,
+            _env_values: env_values,
+            env_values_ptrs,
+            working_dir,
         })
     }
 
@@ -78,7 +62,10 @@ impl OwnedCProcess {
             env_keys: self.env_keys_ptrs.as_ptr(),
             env_values: self.env_values_ptrs.as_ptr(),
             env_count: self.env_keys_ptrs.len(),
-            working_dir: self.working_dir.as_ref().map_or(std::ptr::null(), |dir| dir.as_ptr()),
+            working_dir: self
+                .working_dir
+                .as_ref()
+                .map_or(std::ptr::null(), |dir| dir.as_ptr()),
         }
     }
 }
@@ -92,7 +79,6 @@ struct CProcess {
     env_values: *const *const c_char,
     env_count: usize,
     working_dir: *const c_char,
-
 }
 
 unsafe extern "C" {
@@ -106,9 +92,7 @@ pub fn create_process(process: &Process) -> Result<c_int> {
     let owned = OwnedCProcess::convert(process)?;
     let ffi_process = owned.as_ffi();
 
-    let pid = unsafe {
-        ffi_create_process(&ffi_process)
-    };
+    let pid = unsafe { ffi_create_process(&ffi_process) };
 
     if pid == -1 {
         return Err(RuntimeError::ForkFailed);
@@ -118,9 +102,7 @@ pub fn create_process(process: &Process) -> Result<c_int> {
 }
 
 pub fn get_process_state(pid: c_int) -> Result<ExecutionState> {
-    let state = unsafe {
-        ffi_get_process_state(pid)
-    };
+    let state = unsafe { ffi_get_process_state(pid) };
 
     let state = match state {
         0 => ExecutionState::Running,
@@ -133,9 +115,7 @@ pub fn get_process_state(pid: c_int) -> Result<ExecutionState> {
 }
 
 pub fn terminate_process(pid: c_int) -> Result<()> {
-    let result = unsafe {
-        ffi_terminate_process(pid)
-    };
+    let result = unsafe { ffi_terminate_process(pid) };
 
     if result == -1 {
         return Err(RuntimeError::TerminationFailed);
@@ -145,21 +125,19 @@ pub fn terminate_process(pid: c_int) -> Result<()> {
 }
 
 pub fn wait_process_blocking(pid: c_int) -> Result<()> {
-    let result = unsafe {
-        ffi_wait_process_blocking(pid)
-    };
+    let result = unsafe { ffi_wait_process_blocking(pid) };
 
     if result == -1 {
         return Err(RuntimeError::WaitFailed);
     }
 
-    Ok(()) 
+    Ok(())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     use std::collections::BTreeMap;
 
     #[test]
@@ -170,7 +148,11 @@ mod tests {
 
         let process = Process::new(
             "/usr/bin/my-app".to_string(),
-            vec!["--verbose".to_string(), "--port".to_string(), "8080".to_string()],
+            vec![
+                "--verbose".to_string(),
+                "--port".to_string(),
+                "8080".to_string(),
+            ],
             env,
             Some("/tmp".to_string()),
         );
@@ -178,14 +160,17 @@ mod tests {
         let owned = OwnedCProcess::convert(&process).unwrap();
 
         assert_eq!(owned.command.to_str().unwrap(), "/usr/bin/my-app");
-        assert_eq!(owned.args.len(), 3);
-        assert_eq!(owned.args[0].to_str().unwrap(), "--verbose");
-        assert_eq!(owned.args[1].to_str().unwrap(), "--port");
-        assert_eq!(owned.args[2].to_str().unwrap(), "8080");
+        assert_eq!(owned._args.len(), 3);
+        assert_eq!(owned._args[0].to_str().unwrap(), "--verbose");
+        assert_eq!(owned._args[1].to_str().unwrap(), "--port");
+        assert_eq!(owned._args[2].to_str().unwrap(), "8080");
 
-        assert_eq!(owned.env_keys.len(), 2);
-        assert_eq!(owned.env_values.len(), 2);
-        assert_eq!(owned.working_dir.as_ref().unwrap().to_str().unwrap(), "/tmp");
+        assert_eq!(owned._env_keys.len(), 2);
+        assert_eq!(owned._env_values.len(), 2);
+        assert_eq!(
+            owned.working_dir.as_ref().unwrap().to_str().unwrap(),
+            "/tmp"
+        );
     }
 
     #[test]
@@ -221,12 +206,7 @@ mod tests {
         let mut env = BTreeMap::new();
         env.insert("INVALID\0KEY".to_string(), "value".to_string());
 
-        let process = Process::new(
-            "/usr/bin/my-app".to_string(),
-            vec![],
-            env,
-            None,
-        );
+        let process = Process::new("/usr/bin/my-app".to_string(), vec![], env, None);
 
         let result = OwnedCProcess::convert(&process);
 
@@ -238,12 +218,7 @@ mod tests {
         let mut env = BTreeMap::new();
         env.insert("VALID_KEY".to_string(), "INVALID\0VALUE".to_string());
 
-        let process = Process::new(
-            "/usr/bin/my-app".to_string(),
-            vec![],
-            env,
-            None,
-        );
+        let process = Process::new("/usr/bin/my-app".to_string(), vec![], env, None);
 
         let result = OwnedCProcess::convert(&process);
 
@@ -266,16 +241,11 @@ mod tests {
 
     #[test]
     fn owned_c_process_convert_minimal_process() {
-        let process = Process::new(
-            "/usr/bin/my-app".to_string(),
-            vec![],
-            BTreeMap::new(),
-            None,
-        );
+        let process = Process::new("/usr/bin/my-app".to_string(), vec![], BTreeMap::new(), None);
 
         let owned = OwnedCProcess::convert(&process).unwrap();
         let ffi_process = owned.as_ffi();
-        
+
         assert_eq!(ffi_process.argc, 0);
         assert_eq!(ffi_process.env_count, 0);
         assert!(ffi_process.working_dir.is_null());
@@ -285,29 +255,20 @@ mod tests {
     fn get_process_state_invalid_pid() {
         let result = get_process_state(-1);
 
-        assert!(matches!(
-            result,
-            Err(RuntimeError::ProcessStateFailed)
-        ));
+        assert!(matches!(result, Err(RuntimeError::ProcessStateFailed)));
     }
 
     #[test]
     fn terminate_process_invalid_pid() {
         let result = terminate_process(i32::MAX);
 
-        assert!(matches!(
-            result,
-            Err(RuntimeError::TerminationFailed)
-        ));
+        assert!(matches!(result, Err(RuntimeError::TerminationFailed)));
     }
 
     #[test]
     fn wait_process_blocking_invalid_pid() {
         let result = wait_process_blocking(i32::MAX);
 
-        assert!(matches!(
-            result,
-            Err(RuntimeError::WaitFailed)
-        ));
+        assert!(matches!(result, Err(RuntimeError::WaitFailed)));
     }
 }

@@ -1,10 +1,6 @@
 use shared::models::Node;
 
-use crate::{
-    errors::Result,
-    info, 
-    metrics,
-};
+use crate::{errors::Result, info, metrics};
 
 #[allow(async_fn_in_trait)]
 pub trait ControllerClient {

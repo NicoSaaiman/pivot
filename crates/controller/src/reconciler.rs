@@ -6,13 +6,10 @@ use tokio::time;
 
 use crate::{
     errors::{ControllerError, Result},
-    state::ControllerState
+    state::ControllerState,
 };
 
-use shared::models::{
-    ExecutionState,
-    WorkloadId,
-};
+use shared::models::{ExecutionState, WorkloadId};
 
 const WORKLOAD_GRACE_PERIOD: Duration = Duration::from_secs(15);
 
@@ -21,12 +18,8 @@ pub async fn reconcile_workloads(state: Arc<RwLock<ControllerState>>) -> Result<
     let mut missing_workloads = HashSet::new();
 
     loop {
-        reconcile_workloads_once(
-            &state,
-            &mut converged_workloads,
-            &mut missing_workloads
-        )?;
-        
+        reconcile_workloads_once(&state, &mut converged_workloads, &mut missing_workloads)?;
+
         time::sleep(Duration::from_secs(5)).await;
     }
 }
@@ -36,9 +29,7 @@ fn reconcile_workloads_once(
     converged_workloads: &mut HashSet<WorkloadId>,
     missing_workloads: &mut HashSet<WorkloadId>,
 ) -> Result<()> {
-    let state = state
-        .read()
-        .map_err(|_| ControllerError::PoisonError)?;
+    let state = state.read().map_err(|_| ControllerError::PoisonError)?;
 
     for (workload_id, desired_workload) in state.desired_workloads.iter() {
         let desired_state = desired_workload.workload.get_desired_state();
@@ -68,10 +59,10 @@ fn reconcile_workloads_once(
         } else {
             converged_workloads.remove(workload_id);
 
-            if desired_workload.scheduled_at.elapsed() > WORKLOAD_GRACE_PERIOD {
-                if missing_workloads.insert(workload_id.clone()) {
-                    tracing::warn!("Workload missing from actual state: {workload_id}");
-                }
+            if desired_workload.scheduled_at.elapsed() > WORKLOAD_GRACE_PERIOD
+                && missing_workloads.insert(workload_id.clone())
+            {
+                tracing::warn!("Workload missing from actual state: {workload_id}");
             }
         }
     }
@@ -82,15 +73,10 @@ fn reconcile_workloads_once(
 #[cfg(test)]
 mod tests {
     use super::*;
-    
+
     use std::time::Instant;
 
-    use crate::state::{
-        ActualWorkload,
-        ScheduledWorkload,
-        WorkloadStatus,
-    };
-
+    use crate::state::{ActualWorkload, ScheduledWorkload, WorkloadStatus};
 
     #[test]
     fn reconcile_workloads_converged() {
@@ -103,33 +89,27 @@ mod tests {
             workload,
             assigned_node: Some("node1".to_string()),
             scheduled_at: Instant::now(),
-        }; 
+        };
 
         state.update_desired_workloads(workload_id.clone(), scheduled_workload);
 
-        state
-            .actual_workloads
-            .insert(
-                workload_id.clone(),
-                ActualWorkload {
-                    status: WorkloadStatus {
-                        state: ExecutionState::Running,
-                        last_updated: Instant::now(),
-                    },
-                    node: "node1".to_string(),
+        state.actual_workloads.insert(
+            workload_id.clone(),
+            ActualWorkload {
+                status: WorkloadStatus {
+                    state: ExecutionState::Running,
+                    last_updated: Instant::now(),
                 },
-            );
+                node: "node1".to_string(),
+            },
+        );
 
         let state = Arc::new(RwLock::new(state));
 
         let mut converged_workloads = HashSet::new();
         let mut missing_workloads = HashSet::new();
 
-        reconcile_workloads_once(
-            &state,
-            &mut converged_workloads,
-            &mut missing_workloads,
-        ).unwrap();
+        reconcile_workloads_once(&state, &mut converged_workloads, &mut missing_workloads).unwrap();
 
         assert!(converged_workloads.contains(&workload_id));
         assert!(missing_workloads.is_empty());
@@ -146,22 +126,20 @@ mod tests {
             workload,
             assigned_node: Some("node1".to_string()),
             scheduled_at: Instant::now(),
-        }; 
+        };
 
         state.update_desired_workloads(workload_id.clone(), scheduled_workload);
 
-        state
-            .actual_workloads
-            .insert(
-                workload_id.clone(),
-                ActualWorkload {
-                    status: WorkloadStatus {
-                        state: ExecutionState::Exited,
-                        last_updated: Instant::now(),
-                    },
-                    node: "node1".to_string(),
+        state.actual_workloads.insert(
+            workload_id.clone(),
+            ActualWorkload {
+                status: WorkloadStatus {
+                    state: ExecutionState::Exited,
+                    last_updated: Instant::now(),
                 },
-            );
+                node: "node1".to_string(),
+            },
+        );
 
         let state = Arc::new(RwLock::new(state));
 
@@ -169,14 +147,9 @@ mod tests {
         converged_workloads.insert(workload_id.clone());
         let mut missing_workloads = HashSet::new();
 
-        reconcile_workloads_once(
-            &state,
-            &mut converged_workloads,
-            &mut missing_workloads,
-        ).unwrap();
+        reconcile_workloads_once(&state, &mut converged_workloads, &mut missing_workloads).unwrap();
 
         assert!(!converged_workloads.contains(&workload_id));
         assert!(missing_workloads.is_empty());
     }
-
 }

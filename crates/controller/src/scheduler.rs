@@ -1,10 +1,7 @@
-use std::time::Instant;
 use std::sync::{Arc, RwLock};
+use std::time::Instant;
 
-use shared::models::{
-    Node,
-    Workload,
-};
+use shared::models::{Node, Workload};
 
 use crate::agent_client::{AgentClient, HttpAgentClient};
 
@@ -13,7 +10,7 @@ use crate::{
     state::{ControllerState, ScheduledWorkload},
 };
 
-const MAX_ATTEMPTS: u32 = 5; 
+const MAX_ATTEMPTS: u32 = 5;
 
 pub struct ScheduleManager {
     client: HttpAgentClient,
@@ -25,30 +22,22 @@ pub struct ScheduleManager {
 impl ScheduleManager {
     pub fn build(state: Arc<RwLock<ControllerState>>, workload: Workload) -> Result<Self> {
         let (client, node) = {
-            let state = state
-                .read()
-                .map_err(|_| ControllerError::PoisonError)?;
+            let state = state.read().map_err(|_| ControllerError::PoisonError)?;
 
-            let client = state
-                .get_http_agent_client()
-                .clone();
+            let client = state.get_http_agent_client().clone();
 
             // NB! snapshot of node
-            let node = state
-                .select_node()?
-                .clone();
+            let node = state.select_node()?.clone();
 
             (client, node)
         };
 
-        Ok(
-            Self {
-                client,
-                state,
-                node,
-                workload,
-            }
-        )
+        Ok(Self {
+            client,
+            state,
+            node,
+            workload,
+        })
     }
 
     pub fn get_node(&self) -> &Node {
@@ -61,27 +50,29 @@ impl ScheduleManager {
         let mut node = self.node.clone();
 
         for attempt in 0..MAX_ATTEMPTS {
-            match self.client
+            match self
+                .client
                 .execute_workload(&node.get_address(), &self.workload)
-                .await {
-                    Ok(_) => return Ok(()),
-                    Err(error) => {
-                        let is_last_attempt = attempt + 1 == MAX_ATTEMPTS;
+                .await
+            {
+                Ok(_) => return Ok(()),
+                Err(error) => {
+                    let is_last_attempt = attempt + 1 == MAX_ATTEMPTS;
 
-                        if is_last_attempt {
-                            if matches!(
-                                &error,
-                                ControllerError::ReqwestError(reqwest_error)
-                                    if reqwest_error.is_connect()
-                            ) {
-                                self.mark_node_offline(&node.id)?;
-                            }
-
-                            return Err(error);
+                    if is_last_attempt {
+                        if matches!(
+                            &error,
+                            ControllerError::ReqwestError(reqwest_error)
+                                if reqwest_error.is_connect()
+                        ) {
+                            self.mark_node_offline(&node.id)?;
                         }
 
-                        node = self.handle_dispatch_errors(error, &node.id).await?; 
+                        return Err(error);
                     }
+
+                    node = self.handle_dispatch_errors(error, &node.id).await?;
+                }
             };
         }
 
@@ -107,13 +98,13 @@ impl ScheduleManager {
     }
 
     async fn handle_dispatch_errors(
-            &self,
-            error: ControllerError,
-            failed_node_id: &str,
-        ) -> Result<Node> {
+        &self,
+        error: ControllerError,
+        failed_node_id: &str,
+    ) -> Result<Node> {
         match &error {
             ControllerError::ReqwestError(reqwest_error) if reqwest_error.is_connect() => {
-                // Connection failed: consider another node 
+                // Connection failed: consider another node
                 {
                     let mut state = self
                         .state
@@ -125,7 +116,7 @@ impl ScheduleManager {
                     }
 
                     let node = state.select_node()?.clone();
-                
+
                     let desired_workload = state
                         .desired_workloads
                         .get_mut(&self.workload.get_workload_id())
@@ -144,9 +135,8 @@ impl ScheduleManager {
                 // Non-success status code
                 Err(error)
             }
-            _ => { Err(error) }
+            _ => Err(error),
         }
-
     }
 
     fn mark_node_offline(&self, node_id: &str) -> Result<()> {
@@ -171,9 +161,7 @@ mod tests {
 
     use test_utils;
 
-    use shared::models::{
-        ExecutionState,
-    };
+    use shared::models::ExecutionState;
 
     #[test]
     fn build_schedule_manager() {
@@ -181,14 +169,11 @@ mod tests {
 
         let node = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
         let workload = test_utils::create_test_workload();
-        state.update_nodes(node);
+        state.update_nodes(node).unwrap();
 
-        let controller_state = Arc::new(RwLock::new(state)); 
+        let controller_state = Arc::new(RwLock::new(state));
 
-        let schedule_manager = ScheduleManager::build(
-            controller_state,
-            workload,
-        ).unwrap();
+        let schedule_manager = ScheduleManager::build(controller_state, workload).unwrap();
 
         assert_eq!(schedule_manager.get_node().id, "node1");
     }
@@ -199,59 +184,54 @@ mod tests {
 
         let node = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
         let workload = test_utils::create_test_workload();
-        state.update_nodes(node);
+        state.update_nodes(node).unwrap();
 
         let controller_state = Arc::new(RwLock::new(state));
 
-        let schedule_manager = ScheduleManager::build(
-            controller_state.clone(),
-            workload,
-        ).unwrap();
+        let schedule_manager = ScheduleManager::build(controller_state.clone(), workload).unwrap();
 
         schedule_manager.record_desired_state().unwrap();
 
         {
             let controller_state = controller_state.read().unwrap();
-            let scheduled = controller_state.desired_workloads.get("test-workload").unwrap();
-            
-            assert_eq!(
-                scheduled.workload.get_desired_state(), 
-                ExecutionState::Running
-            ); 
+            let scheduled = controller_state
+                .desired_workloads
+                .get("test-workload")
+                .unwrap();
 
             assert_eq!(
-                scheduled.assigned_node.as_deref(), Some("node1")
+                scheduled.workload.get_desired_state(),
+                ExecutionState::Running
             );
+
+            assert_eq!(scheduled.assigned_node.as_deref(), Some("node1"));
         }
-    } 
+    }
 
     #[tokio::test]
     async fn handle_dispatch_errors() {
-       let mut state = ControllerState::new();
+        let mut state = ControllerState::new();
 
         let node1 = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
         let node2 = test_utils::create_test_node("node2".to_string(), None, "3002".to_string());
         let workload = test_utils::create_test_workload();
-        state.update_nodes(node1);
-        state.update_nodes(node2);
+        state.update_nodes(node1).unwrap();
+        state.update_nodes(node2).unwrap();
 
         let controller_state = Arc::new(RwLock::new(state));
 
-        let schedule_manager = ScheduleManager::build(
-            controller_state.clone(),
-            workload,
-        ).unwrap();
+        let schedule_manager = ScheduleManager::build(controller_state.clone(), workload).unwrap();
 
         schedule_manager.record_desired_state().unwrap();
 
         let error = ControllerError::ReqwestError(
             reqwest::Client::new()
-            .get("http://127.0.0.1:1")
-            .send()
-            .await
-            .unwrap_err(),
+                .get("http://127.0.0.1:1")
+                .send()
+                .await
+                .unwrap_err(),
         );
-        
+
         let next_node = schedule_manager
             .handle_dispatch_errors(error, "node1")
             .await
@@ -274,14 +254,11 @@ mod tests {
 
         let node = test_utils::create_test_node("node1".to_string(), None, "3001".to_string());
         let workload = test_utils::create_test_workload();
-        state.update_nodes(node);
+        state.update_nodes(node).unwrap();
 
-        let controller_state = Arc::new(RwLock::new(state)); 
+        let controller_state = Arc::new(RwLock::new(state));
 
-        let schedule_manager = ScheduleManager::build(
-            controller_state.clone(),
-            workload,
-        ).unwrap();
+        let schedule_manager = ScheduleManager::build(controller_state.clone(), workload).unwrap();
 
         schedule_manager.mark_node_offline("node1").unwrap();
         {
@@ -294,31 +271,30 @@ mod tests {
 
     #[tokio::test]
     async fn schedule_workload() {
-        let mock_server = test_utils::get_mock_server("POST", "/execute", ResponseTemplate::new(200)).await;
+        let mock_server =
+            test_utils::get_mock_server("POST", "/execute", ResponseTemplate::new(200)).await;
 
         let mut state = ControllerState::new();
 
-        let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()), "3001".to_string());
+        let node = test_utils::create_test_node(
+            "node1".to_string(),
+            Some(mock_server.uri()),
+            "3001".to_string(),
+        );
         let workload = test_utils::create_test_workload();
         let workload_id = workload.get_workload_id();
-        state.update_nodes(node);
+        state.update_nodes(node).unwrap();
 
-        let controller_state = Arc::new(RwLock::new(state)); 
+        let controller_state = Arc::new(RwLock::new(state));
 
-        let schedule_manager = ScheduleManager::build(
-            controller_state.clone(),
-            workload,
-        ).unwrap();
+        let schedule_manager = ScheduleManager::build(controller_state.clone(), workload).unwrap();
 
         schedule_manager.schedule_workload().await.unwrap();
 
         {
             let state = controller_state.read().unwrap();
 
-            let scheduled = state
-                .desired_workloads
-                .get(&workload_id)
-                .unwrap();
+            let scheduled = state.desired_workloads.get(&workload_id).unwrap();
 
             assert_eq!(scheduled.assigned_node.as_deref(), Some("node1"));
             assert_eq!(scheduled.workload.get_workload_id(), workload_id);

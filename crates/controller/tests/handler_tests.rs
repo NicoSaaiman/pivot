@@ -9,20 +9,10 @@ use wiremock::ResponseTemplate;
 
 use pivot_controller::{
     routes,
-    state::{
-        ActualWorkload,
-        ControllerState, 
-        ScheduledWorkload, 
-        WorkloadDetails,
-        WorkloadStatus,
-    }
+    state::{ActualWorkload, ControllerState, ScheduledWorkload, WorkloadDetails, WorkloadStatus},
 };
 
-use shared::models::{
-    ExecutionState,
-    Node,
-    NodeId,
-};
+use shared::models::{ExecutionState, Node, NodeId};
 
 use test_utils;
 
@@ -30,40 +20,47 @@ use test_utils;
 
 #[tokio::test]
 async fn execute_workload_success() {
-    let mock_server = test_utils::get_mock_server("POST", "/execute", ResponseTemplate::new(200)).await;
+    let mock_server =
+        test_utils::get_mock_server("POST", "/execute", ResponseTemplate::new(200)).await;
 
     let mut controller_state = ControllerState::new();
 
-    let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()), "3001".to_string());
+    let node = test_utils::create_test_node(
+        "node1".to_string(),
+        Some(mock_server.uri()),
+        "3001".to_string(),
+    );
     let workload = test_utils::create_test_workload();
     controller_state.update_nodes(node).unwrap();
 
     let state = Arc::new(RwLock::new(controller_state));
     let app = routes::create_router(Arc::clone(&state));
-    
+
     let response = app
         .oneshot(
             Request::builder()
-            .method("POST")
-            .header("Content-Type", "application/json")
-            .uri("/execute")
-            .body(Body::from(serde_json::to_vec(&workload).unwrap()))
-            .unwrap(),
+                .method("POST")
+                .header("Content-Type", "application/json")
+                .uri("/execute")
+                .body(Body::from(serde_json::to_vec(&workload).unwrap()))
+                .unwrap(),
         )
         .await
         .unwrap();
 
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body = to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
     let message: String = serde_json::from_slice(&body).unwrap();
     assert_eq!(message, "Workload scheduled");
     {
         let controller_state = state.read().unwrap();
-        assert!(controller_state.desired_workloads.contains_key("test-workload"));
+        assert!(
+            controller_state
+                .desired_workloads
+                .contains_key("test-workload")
+        );
 
         let scheduled = controller_state
             .desired_workloads
@@ -86,7 +83,7 @@ async fn get_workload_success() {
     let workload = test_utils::create_test_workload();
     let workload_id = workload.get_workload_id();
     controller_state.update_nodes(node).unwrap();
-    
+
     let scheduled_workload = ScheduledWorkload {
         workload,
         assigned_node: Some("node1".to_string()),
@@ -100,44 +97,52 @@ async fn get_workload_success() {
             state: ExecutionState::Running,
             last_updated: Instant::now(),
         },
-        node: "node1".to_string(), 
+        node: "node1".to_string(),
     };
 
-    controller_state.actual_workloads.insert("test-workload".to_string(), actual_workload);
+    controller_state
+        .actual_workloads
+        .insert("test-workload".to_string(), actual_workload);
 
     let state = Arc::new(RwLock::new(controller_state));
     let app = routes::create_router(Arc::clone(&state));
-    
+
     let response = app
         .oneshot(
             Request::builder()
-            .uri(format!("/workload/{}", workload_id.clone()))
-            .body(Body::empty())
-            .unwrap(),
+                .uri(format!("/workload/{}", workload_id.clone()))
+                .body(Body::empty())
+                .unwrap(),
         )
         .await
         .unwrap();
 
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body = to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
     let workload_details: WorkloadDetails = serde_json::from_slice(&body).unwrap();
     assert_eq!(workload_details.id, workload_id);
-
 }
 
 // --------delete_workload()----------
 
 #[tokio::test]
 async fn delete_workload_success() {
-    let mock_server = test_utils::get_mock_server("DELETE", "/workload/test-workload", ResponseTemplate::new(200)).await;
+    let mock_server = test_utils::get_mock_server(
+        "DELETE",
+        "/workload/test-workload",
+        ResponseTemplate::new(200),
+    )
+    .await;
 
     let mut controller_state = ControllerState::new();
 
-    let node = test_utils::create_test_node("node1".to_string(), Some(mock_server.uri()), "3001".to_string());
+    let node = test_utils::create_test_node(
+        "node1".to_string(),
+        Some(mock_server.uri()),
+        "3001".to_string(),
+    );
     let workload = test_utils::create_test_workload();
     let workload_id = workload.get_workload_id();
     controller_state.update_nodes(node).unwrap();
@@ -152,24 +157,22 @@ async fn delete_workload_success() {
 
     let state = Arc::new(RwLock::new(controller_state));
     let app = routes::create_router(Arc::clone(&state));
-    
+
     let response = app
         .oneshot(
             Request::builder()
-            .method("DELETE")
-            .uri(format!("/workload/{}", workload_id))
-            .body(Body::empty())
-            .unwrap(),
+                .method("DELETE")
+                .uri(format!("/workload/{}", workload_id))
+                .body(Body::empty())
+                .unwrap(),
         )
         .await
         .unwrap();
 
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body = to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
     let message: String = serde_json::from_slice(&body).unwrap();
     assert_eq!(message, "Workload deleted");
     {
@@ -189,25 +192,23 @@ async fn update_nodes_success() {
 
     let state = Arc::new(RwLock::new(controller_state));
     let app = routes::create_router(state);
-    
+
     let response = app
         .oneshot(
             Request::builder()
-            .method("POST")
-            .uri("/nodes")
-            .header("Content-Type", "application/json")
-            .body(Body::from(serde_json::to_vec(&node).unwrap()))
-            .unwrap(),
+                .method("POST")
+                .uri("/nodes")
+                .header("Content-Type", "application/json")
+                .body(Body::from(serde_json::to_vec(&node).unwrap()))
+                .unwrap(),
         )
         .await
         .unwrap();
 
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body = to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
     let message: String = serde_json::from_slice(&body).unwrap();
 
     assert_eq!(message, "Node state updated");
@@ -225,26 +226,24 @@ async fn update_nodes_id_taken() {
 
     let state = Arc::new(RwLock::new(controller_state));
     let app = routes::create_router(state);
-    
+
     let response = app
         .clone()
         .oneshot(
             Request::builder()
-            .method("POST")
-            .uri("/nodes")
-            .header("Content-Type", "application/json")
-            .body(Body::from(serde_json::to_vec(&node1).unwrap()))
-            .unwrap(),
+                .method("POST")
+                .uri("/nodes")
+                .header("Content-Type", "application/json")
+                .body(Body::from(serde_json::to_vec(&node1).unwrap()))
+                .unwrap(),
         )
         .await
         .unwrap();
 
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body = to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
     let message: String = serde_json::from_slice(&body).unwrap();
 
     assert_eq!(message, "Node state updated");
@@ -252,11 +251,11 @@ async fn update_nodes_id_taken() {
     let response = app
         .oneshot(
             Request::builder()
-            .method("POST")
-            .uri("/nodes")
-            .header("Content-Type", "application/json")
-            .body(Body::from(serde_json::to_vec(&node2).unwrap()))
-            .unwrap(),
+                .method("POST")
+                .uri("/nodes")
+                .header("Content-Type", "application/json")
+                .body(Body::from(serde_json::to_vec(&node2).unwrap()))
+                .unwrap(),
         )
         .await
         .unwrap();
@@ -276,26 +275,24 @@ async fn update_nodes_port_taken() {
 
     let state = Arc::new(RwLock::new(controller_state));
     let app = routes::create_router(state);
-    
+
     let response = app
         .clone()
         .oneshot(
             Request::builder()
-            .method("POST")
-            .uri("/nodes")
-            .header("Content-Type", "application/json")
-            .body(Body::from(serde_json::to_vec(&node1).unwrap()))
-            .unwrap(),
+                .method("POST")
+                .uri("/nodes")
+                .header("Content-Type", "application/json")
+                .body(Body::from(serde_json::to_vec(&node1).unwrap()))
+                .unwrap(),
         )
         .await
         .unwrap();
 
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body = to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
     let message: String = serde_json::from_slice(&body).unwrap();
 
     assert_eq!(message, "Node state updated");
@@ -303,19 +300,17 @@ async fn update_nodes_port_taken() {
     let response = app
         .oneshot(
             Request::builder()
-            .method("POST")
-            .uri("/nodes")
-            .header("Content-Type", "application/json")
-            .body(Body::from(serde_json::to_vec(&node2).unwrap()))
-            .unwrap(),
+                .method("POST")
+                .uri("/nodes")
+                .header("Content-Type", "application/json")
+                .body(Body::from(serde_json::to_vec(&node2).unwrap()))
+                .unwrap(),
         )
         .await
         .unwrap();
 
     assert_eq!(response.status(), StatusCode::INTERNAL_SERVER_ERROR);
 }
-
-
 
 //-------------get_nodes()-------------
 
@@ -325,23 +320,21 @@ async fn get_nodes_empty() {
 
     let state = Arc::new(RwLock::new(controller_state));
     let app = routes::create_router(state);
-    
+
     let response = app
         .oneshot(
             Request::builder()
-            .uri("/nodes")
-            .body(Body::empty())
-            .unwrap(),
+                .uri("/nodes")
+                .body(Body::empty())
+                .unwrap(),
         )
         .await
         .unwrap();
 
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body = to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
     let nodes: HashMap<NodeId, Node> = serde_json::from_slice(&body).unwrap();
 
     assert_eq!(nodes.len(), 0);
@@ -356,23 +349,21 @@ async fn get_nodes_success() {
 
     let state = Arc::new(RwLock::new(controller_state));
     let app = routes::create_router(state);
-    
+
     let response = app
         .oneshot(
             Request::builder()
-            .uri("/nodes")
-            .body(Body::empty())
-            .unwrap(),
+                .uri("/nodes")
+                .body(Body::empty())
+                .unwrap(),
         )
         .await
         .unwrap();
 
     assert_eq!(response.status(), StatusCode::OK);
 
-    let body = to_bytes(response.into_body(), usize::MAX)
-        .await
-        .unwrap();
-    
+    let body = to_bytes(response.into_body(), usize::MAX).await.unwrap();
+
     let nodes: HashMap<NodeId, Node> = serde_json::from_slice(&body).unwrap();
 
     assert_eq!(nodes.len(), 1);

@@ -3,16 +3,14 @@ use wiremock::{
     matchers::{method, path},
 };
 
-use pivot_agent::controller_client::{
-    ControllerClient, 
-    HttpControllerClient
-};
+use pivot_agent::controller_client::{ControllerClient, HttpControllerClient};
 
 use test_utils;
 
 #[tokio::test]
 async fn register_node_success() {
-    let mock_server = test_utils::get_mock_server("POST", "/nodes", ResponseTemplate::new(200)).await;
+    let mock_server =
+        test_utils::get_mock_server("POST", "/nodes", ResponseTemplate::new(200)).await;
 
     let controller_client = HttpControllerClient {
         client: reqwest::Client::new(),
@@ -20,7 +18,7 @@ async fn register_node_success() {
     };
 
     let result = controller_client.register_node().await;
-    
+
     assert!(result.is_ok());
 }
 
@@ -64,7 +62,6 @@ async fn register_node_rejected() {
     let result = controller_client.register_node().await;
 
     assert!(result.is_err());
-   
 }
 
 #[tokio::test]
@@ -72,7 +69,7 @@ async fn register_node_controller_unavailable() {
     let controller_client = HttpControllerClient {
         client: reqwest::Client::new(),
         controller_url: "http://127.0.0.1:1".to_string(),
-    };   
+    };
 
     let result = controller_client.register_node().await;
 

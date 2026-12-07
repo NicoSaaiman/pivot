@@ -165,6 +165,7 @@ pivot/
     src/
         agent/
         controller/
+        resource/
         runtime/
         shared/
         test-utils/
