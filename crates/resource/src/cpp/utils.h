@@ -3,10 +3,12 @@
 
 #include <filesystem>
 #include <string>
+#include <climits>
 
 namespace fs = std::filesystem;
 
 extern fs::path CGROUP_ROOT;
+extern char CGROUP_ROOT_C[PATH_MAX];
 
 bool isValidCgroupName(const std::string& name);
 std::string readCgroupFile(const std::string& path);

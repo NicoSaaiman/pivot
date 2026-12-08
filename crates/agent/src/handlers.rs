@@ -27,8 +27,8 @@ pub async fn execute_workload(
     let cgroup_name = format!("workload-{}", workload.get_workload_id());
 
     resource.create_cgroup(&cgroup_name)?;
-    resource.set_memory_limit(&cgroup_name, 1000)?;
-    resource.set_cpu_quota(&cgroup_name, 5, 10)?;
+    resource.set_memory_limit(&cgroup_name, 1024 * 1024)?;
+    resource.set_cpu_quota(&cgroup_name, 50000, 100000)?;
 
     runtime.execute_workload(workload, &cgroup_name).await?;
 

@@ -1,4 +1,6 @@
 #include <cctype>
+#include <climits>
+#include <cstring>
 #include <filesystem>
 #include <sstream>
 #include <string>
@@ -9,6 +11,7 @@
 #include "utils.h"
 
 fs::path CGROUP_ROOT;
+char CGROUP_ROOT_C[PATH_MAX] = {};
 
 extern "C" {
 	int initialize_cgroups(const char* root_path) {
@@ -97,6 +100,14 @@ extern "C" {
 			}
 
 			CGROUP_ROOT = fs::canonical(root);
+
+			std::string root_string = CGROUP_ROOT.string();
+
+			if (root_string.size() >= sizeof(CGROUP_ROOT_C)) {
+				return -1;
+			}
+
+			std::strcpy(CGROUP_ROOT_C, root_string.c_str());
 
 			return 0;
 		}
