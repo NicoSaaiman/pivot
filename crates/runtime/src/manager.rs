@@ -100,7 +100,7 @@ impl RuntimeManager {
                 let mut processes: Vec<CustomProcessHandle> =
                     Vec::with_capacity(custom_container.processes.len());
                 for process in &custom_container.processes {
-                    let pid = match RuntimeManager::custom_create_process(process) {
+                    let pid = match RuntimeManager::custom_create_process(process, cgroup_name) {
                         Ok(pid) => pid,
                         Err(error) => {
                             for process in &processes {
@@ -395,8 +395,39 @@ impl RuntimeManager {
         Ok(())
     }
 
-    pub fn custom_create_process(process: &Process) -> Result<c_int> {
-        let pid = crate::ffi::create_process(process)?;
+    pub fn custom_create_process(
+        process: &Process,
+        cgroup_name: &str,
+    ) -> Result<c_int> {
+        // Create the child. It remains blocked, waiting for the pipe signal.
+        let (pid, start_fd) = crate::ffi::create_process(process)?;
+
+        // Attempt to attach the child to its workload cgroup.
+        let attachment_result = resource::ffi::attach_process(cgroup_name, pid);
+
+        match attachment_result {
+            Ok(0) => {
+                // Attachment succeeded. Allow the child to execute.
+            }
+            Ok(_) => {
+                let error = std::io::Error::last_os_error();
+
+                // Attachment failed. Abort and reap the child.
+                let _ = crate::ffi::finish_process(pid, start_fd, false);
+
+                return Err(RuntimeError::IoError(error));
+            }
+            Err(error) => {
+                // The attachment wrapper itself failed.
+                let _ = crate::ffi::finish_process(pid, start_fd, false);
+
+                return Err(error.into());
+            }
+        }
+
+        // Release the child now that it belongs to the correct cgroup.
+        crate::ffi::finish_process(pid, start_fd, true)?;
+
         Ok(pid)
     }
 

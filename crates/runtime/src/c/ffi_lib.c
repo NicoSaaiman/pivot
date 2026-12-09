@@ -5,8 +5,12 @@
 #include "monitoring.h"
 #include "deletion.h"
 
-pid_t ffi_create_process(const CProcess *process) {
-	return create_process(process);	
+pid_t ffi_create_process(const CProcess *process, int *start_fd) {
+	return create_process(process, start_fd);	
+}
+
+int ffi_finish_process(pid_t pid, int start_fd, int start) {
+	return finish_process(pid, start_fd, start);
 }
 
 ProcessState ffi_get_process_state(pid_t pid) {

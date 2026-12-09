@@ -82,23 +82,42 @@ struct CProcess {
 }
 
 unsafe extern "C" {
-    fn ffi_create_process(process: *const CProcess) -> c_int;
+    fn ffi_create_process(process: *const CProcess, start_fd: *mut c_int) -> c_int;
+    fn ffi_finish_process(pid: c_int, start_fd: c_int, start: c_int) -> c_int;
     fn ffi_get_process_state(pid: c_int) -> c_int;
     fn ffi_terminate_process(pid: c_int) -> c_int;
     fn ffi_wait_process_blocking(pid: c_int) -> c_int;
 }
 
-pub fn create_process(process: &Process) -> Result<c_int> {
+pub fn create_process(process: &Process) -> Result<(c_int, c_int)> {
     let owned = OwnedCProcess::convert(process)?;
     let ffi_process = owned.as_ffi();
 
-    let pid = unsafe { ffi_create_process(&ffi_process) };
+    let mut start_fd: c_int = -1;
+
+    let pid = unsafe { ffi_create_process(&ffi_process, &mut start_fd) };
 
     if pid == -1 {
         return Err(RuntimeError::ForkFailed);
     }
 
-    Ok(pid)
+    Ok((pid, start_fd))
+}
+
+pub fn finish_process(
+    pid: c_int,
+    start_fd: c_int,
+    start: bool,
+) -> Result<()> {
+    let result = unsafe {
+        ffi_finish_process(pid, start_fd, c_int::from(start))
+    };
+
+    if result == -1 {
+        return Err(RuntimeError::ForkFailed);
+    }
+
+    Ok(())
 }
 
 pub fn get_process_state(pid: c_int) -> Result<ExecutionState> {

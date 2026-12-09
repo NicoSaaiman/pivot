@@ -412,7 +412,7 @@ async fn custom_container_single_get_workload_running() {
         Arc::clone(&state.runtime)
     };
 
-    runtime.execute_workload(workload).await.unwrap();
+    runtime.execute_workload(workload, "pivot-test").await.unwrap();
 
     let response = app
         .oneshot(
@@ -507,7 +507,7 @@ async fn get_workloads_populated() {
         None,
     );
 
-    let pid = RuntimeManager::custom_create_process(&process).unwrap();
+    let pid = RuntimeManager::custom_create_process(&process, "pivot-test").unwrap();
 
     let custom_process = CustomProcessHandle {
         pid,

@@ -16,7 +16,8 @@ typedef struct {
     const char *working_dir;
 } CProcess;
 
-pid_t ffi_create_process(const CProcess *process);
+pid_t ffi_create_process(const CProcess *process, int *start_fd);
+int ffi_finish_process(pid_t pid, int start_fd, int start);
 ProcessState ffi_get_process_state(pid_t pid);
 int ffi_terminate_process(pid_t pid);
 int ffi_wait_process_blocking(pid_t pid);
